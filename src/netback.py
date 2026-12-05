@@ -22,19 +22,16 @@ def netback(route, df, **changes):
          "port_days": c.PORT_DAYS, "port_cost_usd": c.PORT_COST_USD,
          "funding_rate": c.FUNDING_RATE, "insurance_rate": c.INSURANCE_RATE,
          **c.ROUTES[route], **changes}
-    # boil-off compounds on what is left of the cargo
     delivered = (1 - p["boil_off_per_day"]) ** p["laden_days"]
-    # laden out, ballast home, and the days in port
     days_on_hire = p["laden_days"] * c.ROUND_TRIP + p["port_days"]
 
     out = pd.DataFrame(index=df.index)
-    out["dest_price"] = df["dest_settle"]  # JKM and NWM both quote USD/MMBtu
-    out["boiloff"] = out["dest_price"] * (1 - delivered)  # lost energy, valued at the destination
-    # USD per day into USD per loaded MMBtu
+    out["dest_price"] = df["dest_settle"]
+    out["boiloff"] = out["dest_price"] * (1 - delivered)
+    # USD/day -> USD per loaded MMBtu
     out["freight"] = df["freight_settle"] * days_on_hire / p["cargo_mmbtu"]
     out["canal"] = p["canal_usd"] / p["cargo_mmbtu"]
     out["port"] = p["port_cost_usd"] / p["cargo_mmbtu"]
-    # the cargo is paid for at loading and sold at delivery: it is financed while it sails
     out["working_capital"] = out["dest_price"] * p["funding_rate"] * p["laden_days"] / 365
     out["insurance"] = out["dest_price"] * p["insurance_rate"]
     out["netback"] = (out["dest_price"] - out["boiloff"] - out["freight"] - out["canal"]

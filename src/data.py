@@ -47,12 +47,10 @@ def align(route):
     df = df.sort_values("trade_date", ignore_index=True)
     df["asof_utc"] = to_utc(df["trade_date"], c.ASOF)
 
-    # the cargo month: two months out up to the 15th, three from the 16th, before any Platts window
     month = (df["trade_date"] - pd.Timedelta(days=c.ROLL_DAY - 1)).dt.to_period("M") + 3
     df["loading_month"] = month.dt.to_timestamp()
     df["delivery_month"] = (month + r["delivery_lag"]).dt.to_timestamp()
 
-    # each leg is the latest settle of its contract printed by the anchor, never a later one
     dest = dest.add_prefix("dest_").sort_values("dest_settle_utc")
     df = pd.merge_asof(df, dest, left_on="asof_utc", right_on="dest_settle_utc",
                        left_by="delivery_month", right_by="dest_delivery_month",
@@ -62,7 +60,7 @@ def align(route):
                        left_by="loading_month", right_by="freight_delivery_month",
                        direction="backward", tolerance=pd.Timedelta(c.TOLERANCE))
 
-    df = df.dropna()  # a leg missing, or older than the tolerance, drops the row
+    df = df.dropna()
     df = df.drop(columns=["dest_delivery_month", "freight_delivery_month"])
     oldest_leg = df[["dest_trade_date", "freight_trade_date"]].min(axis=1)
     df["staleness_days"] = (df["trade_date"] - oldest_leg).dt.days

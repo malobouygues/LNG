@@ -25,7 +25,7 @@ from src import config as c
 
 def query(sql):
     with duckdb.connect(c.DB, read_only=True) as con:
-        con.execute("SET TimeZone = 'UTC'")  # instants read back in UTC on any machine
+        con.execute("SET TimeZone = 'UTC'")
         return con.sql(sql).df()
 
 
@@ -59,7 +59,7 @@ def build():
         after = con.sql("SELECT COUNT(*) FROM raw_settles").fetchone()[0]
         print(f"{after - before:,} rows added to raw_settles, {after:,} in total")
 
-        # the contract is the file name; its last five characters are the month code and the year
+        # JKMH2025 -> JKM, March 2025
         con.execute(f"""
             CREATE OR REPLACE VIEW futures AS
             SELECT left(contract, length(contract) - 5) AS product, contract,
@@ -75,7 +75,7 @@ def build():
         ingested_at = ingested_at.replace(tzinfo=None, microsecond=0)
         con.execute(f"CREATE OR REPLACE TABLE raw_cargoes AS "
                     f"SELECT *, ? AS ingested_at FROM read_csv('{path}')", [ingested_at])
-        # US-produced gas, by ship, from a Louisiana or Texas terminal: the cargo the netback prices
+        # US gas, by ship, from Louisiana or Texas
         con.execute(f"""
             CREATE OR REPLACE VIEW cargoes AS
             SELECT "Arrival/Departure Date" AS departure_date, "Tanker" AS tanker,
